@@ -39,7 +39,7 @@
   <header class="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 shadow-sm">
     <div class="flex items-center gap-2">
       <span class="rounded-lg bg-blue-800 p-2 text-white"><i data-lucide="mic-2" class="h-5 w-5"></i></span>
-      <div><h1 class="font-bold leading-tight">AI議事録ツール</h1><p class="text-xs text-slate-500">v5.4 · Gemini 4 Neon / Argon</p></div>
+      <div><h1 class="font-bold leading-tight">AI議事録ツール</h1><p class="text-xs text-slate-500">v5.5 · Gemini 4 Neon / Argon</p></div>
     </div>
     <div class="flex items-center gap-2">
       <label id="uploadLabel" title="音声ファイルを解析" class="cursor-pointer rounded-lg border border-slate-200 bg-slate-100 p-2 text-slate-700 hover:bg-slate-200"><i data-lucide="upload" class="h-5 w-5"></i><input id="audioFileInput" class="hidden" type="file" accept="audio/*"></label>
@@ -97,7 +97,8 @@
     const STORAGE = Object.freeze({ key:'gemini_api_key_kitakyushu', engine:'transcribe_engine', theme:'meeting_theme', participants:'meeting_participants' });
     let isRecording = false, isProcessingFile = false, stream = null, micStream = null, sysStream = null, audioCtx = null, currentRecorder = null;
     let chunkTimer = null, progressTimer = null, startTime = 0, currentIntervalSeconds = 300, processCounter = 0, supportedMimeType = '';
-    let currentFullTranscript = '', currentFullSummary = '', processingQueue = Promise.resolve(), cachedDocxSource = '', cachedDocxBlob = null, cachedDocxPromise = null;
+    let currentFullTranscript = '', currentFullSummary = '', pendingTranscript = '', summaryUpdates = 0;
+    let processingQueue = Promise.resolve(), cachedDocxSource = '', cachedDocxBlob = null, cachedDocxPromise = null;
     let wakeLock = null, processingJobs = 0;
     const noSleep = typeof NoSleep !== 'undefined' ? new NoSleep() : null;
     const $ = id => document.getElementById(id);
@@ -162,7 +163,8 @@
     function getSupportedMimeType() { return ['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg'].find(type => MediaRecorder.isTypeSupported(type)) || ''; }
     function blobToBase64(blob) { return new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(',')[1]); reader.onerror = reject; reader.readAsDataURL(blob); }); }
     async function audioInputFromBlob(blob, mimeType, apiKey) {
-      const type = mimeType.split(';')[0];
+      const format = mimeType.split(';')[0].trim().toLowerCase();
+      const type = format === 'audio/mp4' || format === 'audio/x-m4a' ? 'audio/m4a' : format;
       // Base64 化すると約 4/3 に増えるため、20 MB のインライン上限より余裕を持たせる。
       if (blob.size < 14 * 1024 * 1024) return { type:'audio', data:await blobToBase64(blob), mime_type:type };
       notify('大きな音声ファイルを Gemini にアップロードしています。');
@@ -198,11 +200,19 @@
     async function callGemini(model, apiKey, input, transcription = false) {
       const body = { model, input, store:false };
       if (transcription) body.generation_config = { transcription_config:{ mode:'smart', language_codes:['ja-JP'] } };
-      const response = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
-        method:'POST',
-        headers:{ 'Content-Type':'application/json', 'x-goog-api-key':apiKey, 'Api-Revision':'2026-05-20' },
-        body:JSON.stringify(body)
-      });
+      let response;
+      try {
+        // Api-Revision はブラウザからの CORS プリフライトで拒否される。API の既定リビジョンを使う。
+        response = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+          method:'POST',
+          headers:{ 'Content-Type':'application/json', 'x-goog-api-key':apiKey },
+          body:JSON.stringify(body)
+        });
+      } catch (cause) {
+        const error = new Error('Gemini API に接続できませんでした。通信状況を確認してください。', {cause});
+        error.name = 'GeminiConnectionError';
+        throw error;
+      }
       const data = await response.json().catch(() => ({}));
       if (!response.ok || data.status === 'failed') {
         const message = data?.error?.message || data?.error?.details || '詳細不明';
@@ -217,7 +227,7 @@
       const time = new Date().toLocaleTimeString('ja-JP', { hour:'2-digit', minute:'2-digit' });
       if (!isError && text) currentFullTranscript += `[${time} - パート${index}]\n${text}\n\n`;
       const card = document.createElement('div'); card.className = `rounded-lg border p-3 shadow-sm ${isError ? 'border-red-200 bg-red-50' : 'border-slate-200 bg-white'}`;
-      card.innerHTML = `<div class="mb-2 border-b border-slate-100 pb-2 text-xs text-slate-400">#${index} · ${time} 完了</div><div class="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">${escapeHtml(text)}</div>`;
+      card.innerHTML = `<div class="mb-2 border-b border-slate-100 pb-2 text-xs text-slate-400">#${index} · ${time} ${isError ? '失敗' : '完了'}</div><div class="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">${escapeHtml(text)}</div>`;
       el.transcript.append(card); el.transcript.scrollTop = el.transcript.scrollHeight;
     }
 
@@ -229,6 +239,7 @@
         if (transcript) return transcript;
         throw new Error('文字起こし結果が空でした。');
       } catch (error) {
+        if (error.name === 'GeminiConnectionError') throw error;
         console.warn('専用文字起こしモデルを利用できないため Argon で再試行します:', error);
         notify('文字起こしを Gemini 4 Argon で再試行しています。');
         return transcribeWithArgon(audio, apiKey);
@@ -246,16 +257,32 @@
       const minutes = textFromResponse(data); if (!minutes) throw new Error('議事録の生成結果が空でした。'); return minutes;
     }
     async function processAudio(blob, index, mimeType, apiKey, directAudio = false) {
+      let transcript;
       try {
-        let transcript;
         if (directAudio) {
           const audio = await audioInputFromBlob(blob, mimeType, apiKey);
           transcript = await transcribeWithArgon(audio, apiKey);
         } else transcript = await transcribeAudio(blob, mimeType, apiKey);
-        const minutes = await createUpdatedMinutes(transcript, apiKey);
-        appendTranscript(transcript, index); setSummary(minutes); el.count.textContent = `${index}回更新`;
-      } catch (error) { console.error(error); appendTranscript(`処理に失敗しました。\n${error.message}`, index, true); notify(error.message, true); }
+        appendTranscript(transcript, index);
+        pendingTranscript += `[パート${index}]\n${transcript}\n\n`;
+        const minutes = await createUpdatedMinutes(pendingTranscript.trim(), apiKey);
+        setSummary(minutes);
+        pendingTranscript = '';
+        el.count.textContent = `${++summaryUpdates}回更新`;
+      } catch (error) {
+        console.error(error);
+        const stage = transcript ? '議事録の更新に失敗しました。文字起こしは残っています。' : '文字起こしに失敗しました。';
+        appendTranscript(`${stage}\n${error.message}`, index, true);
+        notify(`${stage} ${error.message}`, true);
+      }
       finally { processingJobs = Math.max(0, processingJobs - 1); releaseScreenAwakeIfIdle(); }
+    }
+    function queueAudio(blob, mimeType, apiKey) {
+      const index = ++processCounter;
+      const directAudio = el.engine.value === MODELS.ARGON;
+      processingJobs++;
+      processingQueue = processingQueue.then(() => processAudio(blob, index, mimeType, apiKey, directAudio));
+      return processingQueue;
     }
 
     async function startRecording() {
@@ -280,7 +307,7 @@
     function recordChunk(apiKey) { return new Promise(resolve => {
       if (!isRecording) return resolve(); const parts = []; currentRecorder = new MediaRecorder(stream, supportedMimeType ? {mimeType:supportedMimeType} : undefined);
       currentRecorder.ondataavailable = e => { if (e.data.size) parts.push(e.data); };
-      currentRecorder.onstop = () => { clearInterval(progressTimer); const blob = new Blob(parts, {type:supportedMimeType || 'audio/webm'}); if (blob.size) { const index = ++processCounter; processingJobs++; processingQueue = processingQueue.then(() => processAudio(blob,index,(supportedMimeType || 'audio/webm').split(';')[0],apiKey,el.engine.value === MODELS.ARGON)); } resolve(); };
+      currentRecorder.onstop = () => { clearInterval(progressTimer); const blob = new Blob(parts, {type:parts[0]?.type || currentRecorder.mimeType || supportedMimeType}); if (blob.size) queueAudio(blob, blob.type, apiKey); resolve(); };
       currentRecorder.start(); startTime = Date.now(); progressTimer = setInterval(() => el.progress.style.width = `${Math.min(100, (Date.now()-startTime)/1000/currentIntervalSeconds*100)}%`, 150);
       chunkTimer = setTimeout(() => { if (currentRecorder?.state !== 'inactive') currentRecorder.stop(); }, currentIntervalSeconds * 1000);
     }); }
@@ -289,18 +316,20 @@
     el.audioInput.addEventListener('change', async e => {
       const file = e.target.files?.[0]; e.target.value = ''; if (!file) return;
       const apiKey = getApiKey(); if (!apiKey) return;
-      isProcessingFile = true; processingJobs++; updateUi(true, true); await keepScreenAwake(); const index = ++processCounter;
-      try { await processAudio(file, index, file.type || 'audio/mpeg', apiKey, el.engine.value === MODELS.ARGON); } finally { isProcessingFile = false; updateUi(false); releaseScreenAwakeIfIdle(); }
+      isProcessingFile = true;
+      updateUi(true, true);
+      keepScreenAwake();
+      try { await queueAudio(file, file.type || (/\.m4a$/i.test(file.name) ? 'audio/m4a' : 'audio/mpeg'), apiKey); } finally { isProcessingFile = false; updateUi(false); releaseScreenAwakeIfIdle(); }
     });
 
     $('finalSummaryBtn').addEventListener('click', async () => {
       if (isRecording) { notify('録音を停止し、処理中の音声解析が完了してから実行してください。', true); return; }
-      if (!currentFullTranscript.trim()) { notify('文字起こしデータがありません。', true); return; }
       const apiKey = getApiKey(); if (!apiKey) return;
       const button = $('finalSummaryBtn'); button.disabled = true; button.classList.add('opacity-50');
       processingJobs++; await keepScreenAwake();
       try {
         await processingQueue;
+        if (!currentFullTranscript.trim()) { notify('文字起こしデータがありません。', true); return; }
         const prompt = `あなたは会議の内容を実務で使える議事録に編集する専門家です。以下の全文字起こしを読み、提出用の完成版を日本語のMarkdownだけで作成してください。\n\n【会議情報】\n${meetingInfo()}\n\n【編集方針】\n- 最初の30秒で、何が決まり、誰が次に何をするか把握できる順序にする。\n- 文字起こしの時系列をなぞらず、同じ議題の発言をまとめる。繰り返し、雑談、あいづち、言い直しは省く。\n- 結論に至る背景、重要な意見の違い、根拠、条件、金額、日付は残す。短くしすぎて意味が失われないようにする。\n- 決定事項と提案・検討中の案を混同しない。合意が確認できない内容は未決事項に置く。\n- 発言にない事実や参加者名を補わない。話者が確定できなければ人名を断定しない。\n- 担当者・期限が明示されないToDoは「未定」と記載する。ToDoがない場合は捏造せず「なし」とする。\n- 同じ内容を複数の節に繰り返さない。過度な敬語、感想、AIによる注意書きは不要。\n- Markdownの見出し、短い段落、箇条書きを使う。表はToDoの一覧にだけ使い、セル内は短い文にする。絵文字、HTML、コードフェンス、罫線は使わない。\n\n【出力の順序】\n# 会議名（テーマが不明なら「会議議事録」）\n会議日時・参加者は音声または会議情報で確認できた場合のみ、この直下に簡潔に記す。\n## 要点\n重要な結論と次の動きを最大3項目で示す。\n## 決定事項\n明確に決まった内容だけを箇条書きにする。なければ「なし」。\n## ToDo\n「内容 | 担当者 | 期限」の3列のMarkdown表。ToDoがなければ表を作らず「なし」。\n## 議題別の議論\n議題ごとに小見出しを付け、経緯・主な意見・結論を簡潔にまとめる。\n## 未決事項・次回確認\n未決の論点と確認が必要なことを箇条書きにする。なければ「なし」。\n\n【全文字起こし】\n${currentFullTranscript}`;
         const data = await callGemini(MODELS.FINAL_SUMMARY, apiKey, prompt);
         const summary = textFromResponse(data); if (!summary) throw new Error('最終まとめの生成結果が空でした。'); setSummary(summary); notify('Gemini 4 Argon による最終まとめが完了しました。');
@@ -349,7 +378,18 @@
     function preparedDocx(markdown) { if (cachedDocxSource === markdown && cachedDocxBlob) return Promise.resolve(cachedDocxBlob); if (cachedDocxSource === markdown && cachedDocxPromise) return cachedDocxPromise; cachedDocxSource=markdown; cachedDocxPromise=createDocx(markdown).then(blob => { if (cachedDocxSource===markdown) cachedDocxBlob=blob; return blob; }).catch(error => { if (cachedDocxSource===markdown) invalidateDocxCache(); throw error; }); return cachedDocxPromise; }
     $('exportDocxBtn').addEventListener('click', async () => { if (!currentFullSummary.trim()) return notify('出力する議事録がありません。', true); try { const blob=await preparedDocx(currentFullSummary); if (!blob || blob.size < 1000) throw new Error('生成されたWordファイルが空です。'); await saveBlob(blob,'.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document'); notify('Wordファイルを出力しました。'); } catch (error) { console.error(error); notify(`Word出力に失敗しました: ${error.message}`, true); } });
 
-    $('resetBtn').addEventListener('click', () => { if (!confirm('現在の文字起こしと議事録を消去しますか？')) return; currentFullTranscript=''; processCounter=0; setSummary(''); el.transcript.innerHTML='<p id="transcriptPlaceholder" class="mt-12 text-center text-sm italic text-slate-400">録音または音声ファイルの解析を開始すると、ここに文字起こしが追加されます。</p>'; el.transcriptPlaceholder=$('transcriptPlaceholder'); el.count.textContent='0回更新'; closeSettings(); notify('議事録データをリセットしました。'); });
+    $('resetBtn').addEventListener('click', () => {
+      if (isRecording || isProcessingFile || processingJobs) { notify('録音と処理が終了してからリセットしてください。', true); return; }
+      if (!confirm('現在の文字起こしと議事録を消去しますか？')) return;
+      currentFullTranscript = pendingTranscript = '';
+      processCounter = summaryUpdates = 0;
+      setSummary('');
+      el.transcript.innerHTML = '<p id="transcriptPlaceholder" class="mt-12 text-center text-sm italic text-slate-400">録音または音声ファイルの解析を開始すると、ここに文字起こしが追加されます。</p>';
+      el.transcriptPlaceholder = $('transcriptPlaceholder');
+      el.count.textContent = '0回更新';
+      closeSettings();
+      notify('議事録データをリセットしました。');
+    });
   })();
   </script>
 </body>
