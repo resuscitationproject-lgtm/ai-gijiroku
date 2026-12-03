@@ -39,7 +39,7 @@
   <header class="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 shadow-sm">
     <div class="flex items-center gap-2">
       <span class="rounded-lg bg-blue-800 p-2 text-white"><i data-lucide="mic-2" class="h-5 w-5"></i></span>
-      <div><h1 class="font-bold leading-tight">AI議事録ツール</h1><p class="text-xs text-slate-500">v5.6 · Gemini 4 Neon</p></div>
+      <div><h1 class="font-bold leading-tight">AI議事録ツール</h1><p class="text-xs text-slate-500">v5.7 · Gemini 4 Neon</p></div>
     </div>
     <div class="flex items-center gap-2">
       <label id="uploadLabel" title="音声ファイルを解析" class="cursor-pointer rounded-lg border border-slate-200 bg-slate-100 p-2 text-slate-700 hover:bg-slate-200"><i data-lucide="upload" class="h-5 w-5"></i><input id="audioFileInput" class="hidden" type="file" accept="audio/*"></label>
@@ -66,8 +66,8 @@
           <span id="processCount" class="text-xs text-blue-700">0回更新</span>
           <button id="finalSummaryBtn" class="rounded bg-indigo-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-800"><i data-lucide="sparkles" class="mr-1 inline h-3 w-3"></i>Neon 最終まとめ</button>
           <button id="exportDocxBtn" class="rounded border border-blue-300 bg-white px-3 py-1.5 text-xs font-bold text-blue-800 hover:bg-blue-800 hover:text-white">Word</button>
-          <button id="exportTxtBtn" class="rounded border border-blue-300 bg-white px-3 py-1.5 text-xs font-bold text-blue-800 hover:bg-blue-800 hover:text-white">テキスト</button>
-          <button id="copySummaryBtn" class="rounded border border-blue-300 bg-white px-3 py-1.5 text-xs font-bold text-blue-800 hover:bg-blue-800 hover:text-white">コピー</button>
+          <button id="exportTxtBtn" title="書式なしテキストを保存" class="rounded border border-blue-300 bg-white px-3 py-1.5 text-xs font-bold text-blue-800 hover:bg-blue-800 hover:text-white">テキスト</button>
+          <button id="copySummaryBtn" title="Google ドキュメントなどへ書式付きで貼り付け" class="rounded border border-blue-300 bg-white px-3 py-1.5 text-xs font-bold text-blue-800 hover:bg-blue-800 hover:text-white">書式コピー</button>
         </div>
       </div>
       <article id="summaryContent" class="prose max-w-none flex-1 overflow-y-auto p-5"><p id="summaryPlaceholder" class="mt-12 text-center text-sm italic text-slate-400">解析が進むと、最新の議事録がここに生成されます。</p></article>
@@ -336,11 +336,65 @@
       } catch (error) { console.error(error); notify(error.message, true); } finally { processingJobs--; releaseScreenAwakeIfIdle(); button.disabled = false; button.classList.remove('opacity-50'); }
     });
 
-    function copyText(text, message) { if (!text?.trim()) return notify('コピーする内容がありません。', true); navigator.clipboard?.writeText(text).then(() => notify(message)).catch(() => { const area = document.createElement('textarea'); area.value=text; document.body.append(area); area.select(); document.execCommand('copy'); area.remove(); notify(message); }); }
+    function copyText(text, message) { if (!text?.trim()) return notify('コピーする内容がありません。', true); if (navigator.clipboard?.writeText) { navigator.clipboard.writeText(text).then(() => notify(message)).catch(() => legacyCopyText(text, message)); } else legacyCopyText(text, message); }
+    function legacyCopyText(text, message) { const area = document.createElement('textarea'); area.value=text; document.body.append(area); area.select(); const copied=document.execCommand('copy'); area.remove(); notify(copied ? message : 'コピーできませんでした。ブラウザの権限を確認してください。', !copied); }
     $('copyTranscriptBtn').addEventListener('click', () => copyText(currentFullTranscript, '文字起こしをコピーしました。'));
-    $('copySummaryBtn').addEventListener('click', () => copyText(currentFullSummary, '議事録をコピーしました。'));
+    function summaryPlainText() { return el.summary.innerText?.trim() || currentFullSummary.trim(); }
+    function richSummaryHtml() {
+      const root = document.createElement('div');
+      root.style.cssText = 'font-family:Arial,Helvetica,sans-serif;color:#334155;font-size:11pt;line-height:1.7;background:#ffffff;';
+      const allowed = new Set(['h1','h2','h3','h4','h5','h6','p','ul','ol','li','table','thead','tbody','tfoot','tr','th','td','strong','b','em','i','u','s','del','code','pre','blockquote','br','a','hr','sub','sup','span']);
+      const blocked = new Set(['script','style','iframe','object','embed','form','button','input','svg','canvas','video','audio']);
+      const styles = {
+        h1:'font-family:Arial,Helvetica,sans-serif;color:#0f2f72;font-size:20pt;font-weight:700;line-height:1.4;border-bottom:3px solid #1d4ed8;padding-bottom:8px;margin:0 0 18px;',
+        h2:'font-family:Arial,Helvetica,sans-serif;color:#143477;font-size:15pt;font-weight:700;line-height:1.5;background-color:#eff6ff;border-left:4px solid #2563eb;padding:7px 12px;margin:22px 0 10px;',
+        h3:'font-family:Arial,Helvetica,sans-serif;color:#1e40af;font-size:12pt;font-weight:700;line-height:1.5;margin:18px 0 7px;',
+        p:'font-family:Arial,Helvetica,sans-serif;color:#334155;font-size:11pt;line-height:1.7;margin:6px 0 10px;',
+        ul:'margin:7px 0 14px;padding-left:24px;list-style-type:disc;',
+        ol:'margin:7px 0 14px;padding-left:24px;list-style-type:decimal;',
+        li:'font-family:Arial,Helvetica,sans-serif;color:#334155;font-size:11pt;line-height:1.7;margin:4px 0;',
+        table:'border-collapse:collapse;width:100%;font-family:Arial,Helvetica,sans-serif;color:#334155;font-size:10pt;margin:12px 0;',
+        th:'border:1px solid #cbd5e1;background-color:#e8f0ff;color:#173b7a;font-weight:700;text-align:left;padding:7px 10px;',
+        td:'border:1px solid #cbd5e1;padding:7px 10px;vertical-align:top;',
+        blockquote:'border-left:3px solid #93c5fd;background-color:#f8fafc;padding:7px 12px;margin:10px 0;',
+        strong:'color:#0f172a;font-weight:700;', b:'color:#0f172a;font-weight:700;',
+        a:'color:#1d4ed8;text-decoration:underline;'
+      };
+      function appendSafe(source, target) {
+        for (const child of source.childNodes) {
+          if (child.nodeType === Node.TEXT_NODE) { target.append(document.createTextNode(child.textContent)); continue; }
+          if (child.nodeType !== Node.ELEMENT_NODE) continue;
+          const tag = child.tagName.toLowerCase(); if (blocked.has(tag)) continue;
+          const element = document.createElement(allowed.has(tag) ? tag : 'span');
+          element.style.cssText = styles[tag] || (/^h[4-6]$/.test(tag) ? styles.h3 : '');
+          if (tag === 'a') { try { const url=new URL(child.getAttribute('href'), location.href); if (['http:','https:','mailto:'].includes(url.protocol)) element.href=url.href; } catch (_) {} }
+          appendSafe(child, element); target.append(element);
+        }
+      }
+      appendSafe(el.summary, root);
+      return root.outerHTML;
+    }
+    function legacyCopyRich(html) {
+      const holder=document.createElement('div'); holder.contentEditable='true'; holder.style.cssText='position:fixed;top:0;left:0;opacity:0;pointer-events:none;z-index:-1;'; holder.innerHTML=html; document.body.append(holder);
+      const selection=window.getSelection(), previous=[]; for (let i=0;i<selection.rangeCount;i++) previous.push(selection.getRangeAt(i).cloneRange());
+      const range=document.createRange(); range.selectNodeContents(holder); selection.removeAllRanges(); selection.addRange(range);
+      let copied=false; try { copied=document.execCommand('copy'); } finally { selection.removeAllRanges(); previous.forEach(saved => selection.addRange(saved)); holder.remove(); }
+      return copied;
+    }
+    $('copySummaryBtn').addEventListener('click', async () => {
+      if (!currentFullSummary.trim()) return notify('コピーする議事録がありません。', true);
+      const html=richSummaryHtml(), plain=summaryPlainText(); let copied=false;
+      if (navigator.clipboard?.write && typeof ClipboardItem !== 'undefined') {
+        try { await navigator.clipboard.write([new ClipboardItem({
+          'text/html':new Blob([html],{type:'text/html'}),
+          'text/plain':new Blob([plain],{type:'text/plain'})
+        })]); copied=true; } catch (error) { console.warn('書式付きコピー:', error); }
+      }
+      if (!copied) { try { copied=legacyCopyRich(html); } catch (error) { console.warn('書式付きコピー:', error); } }
+      notify(copied ? '書式付きでコピーしました。Google ドキュメントに貼り付けてください。' : '書式付きコピーに失敗しました。ブラウザのクリップボード権限を確認してください。', !copied);
+    });
     async function saveBlob(blob, extension, mime) { const name = `議事録_${new Date().toLocaleDateString('ja-JP').replaceAll('/','')}${extension}`; const file = new File([blob], name, {type:mime}); if (navigator.canShare?.({files:[file]})) { try { await navigator.share({files:[file],title:'AI議事録'}); return; } catch (e) { if (e.name === 'AbortError') return; } } const url = URL.createObjectURL(blob), a = Object.assign(document.createElement('a'), {href:url,download:name}); a.click(); setTimeout(() => URL.revokeObjectURL(url), 60000); }
-    $('exportTxtBtn').addEventListener('click', async () => { if (!currentFullSummary.trim()) return notify('出力する議事録がありません。', true); await saveBlob(new Blob(['\uFEFF',currentFullSummary],{type:'text/plain;charset=utf-8'}), '.txt', 'text/plain'); notify('テキストを出力しました。'); });
+    $('exportTxtBtn').addEventListener('click', async () => { if (!currentFullSummary.trim()) return notify('出力する議事録がありません。', true); await saveBlob(new Blob(['\uFEFF',summaryPlainText()],{type:'text/plain;charset=utf-8'}), '.txt', 'text/plain'); notify('書式なしテキストを出力しました。'); });
 
     // Word は currentFullSummary（画面に表示している原文）だけから組み立てる。
     // 独自のタイトル・日時を足さないため、Word にだけ別の内容が混ざらない。
