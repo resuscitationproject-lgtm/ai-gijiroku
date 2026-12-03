@@ -39,7 +39,7 @@
   <header class="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 shadow-sm">
     <div class="flex items-center gap-2">
       <span class="rounded-lg bg-blue-800 p-2 text-white"><i data-lucide="mic-2" class="h-5 w-5"></i></span>
-      <div><h1 class="font-bold leading-tight">AI議事録ツール</h1><p class="text-xs text-slate-500">v5.7 · Gemini 4 Neon</p></div>
+      <div><h1 class="font-bold leading-tight">AI議事録ツール</h1><p class="text-xs text-slate-500">v6.0 · Gemini 4 Neon</p></div>
     </div>
     <div class="flex items-center gap-2">
       <label id="uploadLabel" title="音声ファイルを解析" class="cursor-pointer rounded-lg border border-slate-200 bg-slate-100 p-2 text-slate-700 hover:bg-slate-200"><i data-lucide="upload" class="h-5 w-5"></i><input id="audioFileInput" class="hidden" type="file" accept="audio/*"></label>
@@ -49,6 +49,15 @@
   </header>
 
   <div id="progressWrap" class="hidden h-1 bg-slate-200"><div id="progressBar" class="h-1 bg-blue-700 transition-all" style="width:0%"></div></div>
+
+  <div class="mx-auto flex max-w-screen-2xl flex-wrap items-center gap-2 px-3 pt-3 text-sm lg:px-6">
+    <label for="documentModeSelect" class="font-bold text-slate-700">記録モード</label>
+    <select id="documentModeSelect" class="rounded-lg border border-blue-200 bg-white px-3 py-2 font-semibold text-blue-900 shadow-sm">
+      <option value="meeting">会議議事録</option>
+      <option value="webinar">講習会・ウェビナー（学習ノート）</option>
+    </select>
+    <span id="documentModeHelp" class="text-xs text-slate-500">決定事項とToDoを中心に整理します。</span>
+  </div>
 
   <main class="mx-auto grid max-w-screen-2xl gap-4 p-3 lg:grid-cols-2 lg:p-6">
     <section class="flex min-h-[48vh] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -61,10 +70,10 @@
 
     <section class="flex min-h-[48vh] flex-col overflow-hidden rounded-xl border border-blue-200 bg-white shadow-sm">
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-blue-100 bg-blue-50 px-4 py-3">
-        <h2 class="flex items-center gap-2 font-bold text-blue-950"><i data-lucide="file-text" class="h-4 w-4"></i>最新の全体議事録</h2>
+        <h2 class="flex items-center gap-2 font-bold text-blue-950"><i data-lucide="file-text" class="h-4 w-4"></i><span id="summaryTitle">最新の全体議事録</span></h2>
         <div class="flex items-center gap-2">
           <span id="processCount" class="text-xs text-blue-700">0回更新</span>
-          <button id="finalSummaryBtn" class="rounded bg-indigo-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-800"><i data-lucide="sparkles" class="mr-1 inline h-3 w-3"></i>Neon 最終まとめ</button>
+          <button id="finalSummaryBtn" class="rounded bg-indigo-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-800"><i data-lucide="sparkles" class="mr-1 inline h-3 w-3"></i><span id="finalSummaryLabel">Neon 最終まとめ</span></button>
           <button id="exportDocxBtn" class="rounded border border-blue-300 bg-white px-3 py-1.5 text-xs font-bold text-blue-800 hover:bg-blue-800 hover:text-white">Word</button>
           <button id="exportTxtBtn" title="書式なしテキストを保存" class="rounded border border-blue-300 bg-white px-3 py-1.5 text-xs font-bold text-blue-800 hover:bg-blue-800 hover:text-white">テキスト</button>
           <button id="copySummaryBtn" title="Google ドキュメントなどへ書式付きで貼り付け" class="rounded border border-blue-300 bg-white px-3 py-1.5 text-xs font-bold text-blue-800 hover:bg-blue-800 hover:text-white">書式コピー</button>
@@ -80,10 +89,10 @@
       <div class="space-y-4 p-5">
         <div><label class="mb-1 block text-sm font-bold">Gemini API キー</label><input id="apiKeyInput" type="password" placeholder="AIzaSy..." class="w-full rounded-lg border p-2.5 text-sm"><p class="mt-1 text-xs text-slate-500">キーはこのブラウザ内にのみ保存します。Gemini 4 Neon の API 利用には有料枠が必要です。</p></div>
         <div><label class="mb-1 block text-sm font-bold">音声認識エンジン</label><select id="engineSelect" class="w-full rounded-lg border bg-white p-2 text-sm"><option value="gemini-3.5-transcribe">Gemini 3.5 Transcribe（読みやすく整形）</option><option value="gemini-4-neon">Gemini 4 Neon（音声から文字起こし）</option></select></div>
-        <div><label class="mb-1 block text-sm font-bold">会議のテーマ・目的</label><input id="themeInput" class="w-full rounded-lg border p-2 text-sm" placeholder="例: 新アプリ開発のキックオフ"></div>
-        <div><label class="mb-1 block text-sm font-bold">参加者名（カンマ区切り）</label><input id="participantsInput" class="w-full rounded-lg border p-2 text-sm" placeholder="例: 山田, 佐藤, 鈴木"></div>
-        <div class="grid grid-cols-2 gap-3"><div><label class="mb-1 block text-sm font-bold">録音モード</label><select id="modeSelect" class="w-full rounded-lg border p-2 text-sm"><option value="mic">対面会議（マイク）</option><option value="mix">オンライン会議</option></select></div><div><label class="mb-1 block text-sm font-bold">解析周期</label><select id="intervalSelect" class="w-full rounded-lg border p-2 text-sm"><option value="60">1分</option><option value="300" selected>5分</option><option value="600">10分</option></select></div></div>
-        <button id="resetBtn" class="w-full rounded-lg border border-red-200 bg-red-50 py-2 text-sm font-bold text-red-700 hover:bg-red-100">議事録データをリセット</button>
+        <div><label id="themeLabel" class="mb-1 block text-sm font-bold">会議のテーマ・目的</label><input id="themeInput" class="w-full rounded-lg border p-2 text-sm" placeholder="例: 新アプリ開発のキックオフ"></div>
+        <div><label id="participantsLabel" class="mb-1 block text-sm font-bold">参加者名（カンマ区切り）</label><input id="participantsInput" class="w-full rounded-lg border p-2 text-sm" placeholder="例: 山田, 佐藤, 鈴木"></div>
+        <div class="grid grid-cols-2 gap-3"><div><label class="mb-1 block text-sm font-bold">録音方法</label><select id="modeSelect" class="w-full rounded-lg border p-2 text-sm"><option value="mic">対面・講習会（マイク）</option><option value="mix">オンライン・ウェビナー</option></select></div><div><label class="mb-1 block text-sm font-bold">解析周期</label><select id="intervalSelect" class="w-full rounded-lg border p-2 text-sm"><option value="60">1分</option><option value="300" selected>5分</option><option value="600">10分</option></select></div></div>
+        <button id="resetBtn" class="w-full rounded-lg border border-red-200 bg-red-50 py-2 text-sm font-bold text-red-700 hover:bg-red-100">記録データをリセット</button>
       </div>
     </div>
   </div>
@@ -94,7 +103,8 @@
     'use strict';
     // Google の Interactions API: 議事録の更新と最終版は Neon。
     const MODELS = Object.freeze({ TRANSCRIBE: 'gemini-3.5-transcribe', NEON: 'gemini-4-neon', FINAL_SUMMARY: 'gemini-4-neon' });
-    const STORAGE = Object.freeze({ key:'gemini_api_key_kitakyushu', engine:'transcribe_engine', theme:'meeting_theme', participants:'meeting_participants' });
+    const STORAGE = Object.freeze({ key:'gemini_api_key_kitakyushu', engine:'transcribe_engine', documentMode:'document_mode', theme:'meeting_theme', participants:'meeting_participants', webinarTheme:'webinar_theme', webinarPresenters:'webinar_presenters' });
+    let documentMode = 'meeting';
     let isRecording = false, isProcessingFile = false, stream = null, micStream = null, sysStream = null, audioCtx = null, currentRecorder = null;
     let chunkTimer = null, progressTimer = null, startTime = 0, currentIntervalSeconds = 300, processCounter = 0, supportedMimeType = '';
     let currentFullTranscript = '', currentFullSummary = '', pendingTranscript = '', summaryUpdates = 0;
@@ -102,7 +112,7 @@
     let wakeLock = null, processingJobs = 0;
     const noSleep = typeof NoSleep !== 'undefined' ? new NoSleep() : null;
     const $ = id => document.getElementById(id);
-    const el = { recordBtn:$('recordBtn'), recordIcon:$('recordIcon'), recordText:$('recordText'), uploadLabel:$('uploadLabel'), audioInput:$('audioFileInput'), status:$('status'), transcript:$('transcriptArea'), transcriptPlaceholder:$('transcriptPlaceholder'), summary:$('summaryContent'), progressWrap:$('progressWrap'), progress:$('progressBar'), count:$('processCount'), settings:$('settingsModal'), apiKey:$('apiKeyInput'), engine:$('engineSelect'), theme:$('themeInput'), participants:$('participantsInput'), mode:$('modeSelect'), interval:$('intervalSelect') };
+    const el = { recordBtn:$('recordBtn'), recordIcon:$('recordIcon'), recordText:$('recordText'), uploadLabel:$('uploadLabel'), audioInput:$('audioFileInput'), status:$('status'), transcript:$('transcriptArea'), transcriptPlaceholder:$('transcriptPlaceholder'), summary:$('summaryContent'), summaryTitle:$('summaryTitle'), finalSummaryLabel:$('finalSummaryLabel'), documentMode:$('documentModeSelect'), documentModeHelp:$('documentModeHelp'), themeLabel:$('themeLabel'), participantsLabel:$('participantsLabel'), progressWrap:$('progressWrap'), progress:$('progressBar'), count:$('processCount'), settings:$('settingsModal'), apiKey:$('apiKeyInput'), engine:$('engineSelect'), theme:$('themeInput'), participants:$('participantsInput'), mode:$('modeSelect'), interval:$('intervalSelect') };
 
     if (typeof marked !== 'undefined') marked.setOptions({ gfm:true, breaks:true });
     if (typeof lucide !== 'undefined') lucide.createIcons();
@@ -116,7 +126,21 @@
     }
     function escapeHtml(value) { const d = document.createElement('div'); d.textContent = String(value ?? ''); return d.innerHTML; }
     function getApiKey() { const key = el.apiKey.value.trim(); if (!key) { notify('設定から Gemini API キーを入力してください。', true); openSettings(); return null; } return key; }
-    function loadSettings() { const savedEngine = localStorage.getItem(STORAGE.engine); el.apiKey.value = localStorage.getItem(STORAGE.key) || ''; el.engine.value = savedEngine === MODELS.NEON || savedEngine === MODELS.TRANSCRIBE ? savedEngine : (savedEngine === 'gemini-4-argon' || savedEngine === 'gemini-3.8-flash' ? MODELS.NEON : MODELS.TRANSCRIBE); el.theme.value = localStorage.getItem(STORAGE.theme) || ''; el.participants.value = localStorage.getItem(STORAGE.participants) || ''; }
+    function isWebinarMode() { return documentMode === 'webinar'; }
+    function loadModeFields() { el.theme.value = localStorage.getItem(isWebinarMode() ? STORAGE.webinarTheme : STORAGE.theme) || ''; el.participants.value = localStorage.getItem(isWebinarMode() ? STORAGE.webinarPresenters : STORAGE.participants) || ''; }
+    function updateDocumentModeUi() {
+      const webinar = isWebinarMode();
+      el.documentMode.value = documentMode;
+      el.documentModeHelp.textContent = webinar ? '要点・用語・事例・質疑応答を復習用に整理します。' : '決定事項とToDoを中心に整理します。';
+      el.summaryTitle.textContent = webinar ? '最新の学習ノート' : '最新の全体議事録';
+      el.finalSummaryLabel.textContent = webinar ? 'Neon 学習ノート完成' : 'Neon 最終まとめ';
+      el.themeLabel.textContent = webinar ? '講座名・学習テーマ' : '会議のテーマ・目的';
+      el.participantsLabel.textContent = webinar ? '講師・登壇者（任意）' : '参加者名（カンマ区切り）';
+      el.theme.placeholder = webinar ? '例: 経済安全保障と地方自治体' : '例: 新アプリ開発のキックオフ';
+      el.participants.placeholder = webinar ? '例: 講師 坂本氏、進行 葛目氏' : '例: 山田, 佐藤, 鈴木';
+      const placeholder=$('summaryPlaceholder'); if (placeholder) placeholder.textContent = webinar ? '解析が進むと、復習用の学習ノートがここに生成されます。' : '解析が進むと、最新の議事録がここに生成されます。';
+    }
+    function loadSettings() { const savedEngine = localStorage.getItem(STORAGE.engine); el.apiKey.value = localStorage.getItem(STORAGE.key) || ''; el.engine.value = savedEngine === MODELS.NEON || savedEngine === MODELS.TRANSCRIBE ? savedEngine : (savedEngine === 'gemini-4-argon' || savedEngine === 'gemini-3.8-flash' ? MODELS.NEON : MODELS.TRANSCRIBE); documentMode = localStorage.getItem(STORAGE.documentMode) === 'webinar' ? 'webinar' : 'meeting'; loadModeFields(); updateDocumentModeUi(); }
     function saveSetting(key, value) { localStorage.setItem(key, value); }
     async function keepScreenAwake() {
       if (document.visibilityState !== 'visible' || wakeLock || (!isRecording && !isProcessingFile && !processingJobs)) return;
@@ -141,8 +165,15 @@
     loadSettings();
     el.apiKey.addEventListener('input', e => saveSetting(STORAGE.key, e.target.value.trim()));
     el.engine.addEventListener('change', e => saveSetting(STORAGE.engine, e.target.value));
-    el.theme.addEventListener('input', e => saveSetting(STORAGE.theme, e.target.value.trim()));
-    el.participants.addEventListener('input', e => saveSetting(STORAGE.participants, e.target.value.trim()));
+    el.theme.addEventListener('input', e => saveSetting(isWebinarMode() ? STORAGE.webinarTheme : STORAGE.theme, e.target.value.trim()));
+    el.participants.addEventListener('input', e => saveSetting(isWebinarMode() ? STORAGE.webinarPresenters : STORAGE.participants, e.target.value.trim()));
+    el.documentMode.addEventListener('change', e => {
+      if (isRecording || isProcessingFile || processingJobs) { e.target.value = documentMode; notify('録音と解析が終わってから記録モードを切り替えてください。', true); return; }
+      documentMode = e.target.value === 'webinar' ? 'webinar' : 'meeting'; saveSetting(STORAGE.documentMode, documentMode);
+      loadModeFields(); updateDocumentModeUi();
+      if (currentFullTranscript.trim()) { setSummary(''); pendingTranscript = ''; summaryUpdates = 0; el.count.textContent = '0回更新'; notify('文字起こしは保持しました。完成ボタンで新しい形式に再生成できます。'); }
+      else if (!currentFullSummary.trim()) setSummary('');
+    });
 
     function openSettings() { el.settings.classList.remove('hidden'); el.settings.classList.add('flex'); }
     function closeSettings() { el.settings.classList.add('hidden'); el.settings.classList.remove('flex'); }
@@ -220,9 +251,9 @@
       }
       return data;
     }
-    function meetingInfo() { return `テーマ: ${el.theme.value.trim() || '指定なし'}\n参加者: ${el.participants.value.trim() || '指定なし'}`; }
+    function sessionInfo() { return isWebinarMode() ? `講座名・テーマ: ${el.theme.value.trim() || '指定なし'}\n講師・登壇者: ${el.participants.value.trim() || '指定なし'}` : `テーマ: ${el.theme.value.trim() || '指定なし'}\n参加者: ${el.participants.value.trim() || '指定なし'}`; }
     function invalidateDocxCache() { cachedDocxSource = ''; cachedDocxBlob = null; cachedDocxPromise = null; }
-    function setSummary(markdown) { currentFullSummary = String(markdown || '').trim(); invalidateDocxCache(); el.summary.innerHTML = currentFullSummary ? (typeof marked !== 'undefined' ? marked.parse(currentFullSummary) : escapeHtml(currentFullSummary).replace(/\n/g, '<br>')) : '<p class="text-slate-400">議事録はまだありません。</p>'; }
+    function setSummary(markdown) { currentFullSummary = String(markdown || '').trim(); invalidateDocxCache(); el.summary.innerHTML = currentFullSummary ? (typeof marked !== 'undefined' ? marked.parse(currentFullSummary) : escapeHtml(currentFullSummary).replace(/\n/g, '<br>')) : `<p class="text-slate-400">${isWebinarMode() ? '学習ノート' : '議事録'}はまだありません。</p>`; }
     function appendTranscript(text, index, isError = false) {
       const time = new Date().toLocaleTimeString('ja-JP', { hour:'2-digit', minute:'2-digit' });
       if (!isError && text) currentFullTranscript += `[${time} - パート${index}]\n${text}\n\n`;
@@ -246,15 +277,17 @@
       }
     }
     async function transcribeWithNeon(audio, apiKey) {
-      const data = await callGemini(MODELS.NEON, apiKey, [{type:'text',text:`この会議音声を、発言を省略せず自然な日本語に文字起こししてください。${meetingInfo()}`},audio]);
+      const data = await callGemini(MODELS.NEON, apiKey, [{type:'text',text:`この${isWebinarMode() ? '講習会・ウェビナー' : '会議'}音声を、発言を省略せず自然な日本語に文字起こししてください。${sessionInfo()}`},audio]);
       const transcript = textFromResponse(data);
       if (!transcript) throw new Error('文字起こし結果が空でした。');
       return transcript;
     }
     async function createUpdatedMinutes(transcript, apiKey) {
-      const prompt = `あなたは正確な日本語の議事録作成者です。現在の議事録に今回の文字起こしを統合し、Markdown形式で完全な最新議事録を返してください。\n\n${meetingInfo()}\n\n【厳守】\n- 発言にない事実、担当者、期限、数値を推測・補完しない。\n- 決定事項は明確に合意された内容だけを記載する。\n- ToDoの担当者・期限が不明なら「未定」と記載する。\n- 過去の議事録の事実を削除・改変せず、今回の内容を反映する。\n- 文書は「# 会議名」「## 会議概要」「## 議題別の詳細」「## 決定事項」「## ToDo」「## 未決事項」の順を基本にする。該当内容がない節は「なし」と記載する。\n\n【現在の全体議事録】\n${currentFullSummary || '（まだありません）'}\n\n【今回の文字起こし】\n${transcript}`;
+      const prompt = isWebinarMode()
+        ? `あなたは講習会・ウェビナーの学習教材を編集する専門家です。以下を、あとで読み返して内容を理解・復習できる日本語の学習ノートに統合してください。Markdownのみを返してください。\n\n【講習情報】\n${sessionInfo()}\n\n【編集方針】\n- 講師が説明した概念・仕組み・背景・理由・具体例・注意点を残し、同じ話題をまとめて整理する。短すぎる箇条書きで重要な説明を失わない。\n- 講師の見解、事例、一般的な説明を混同しない。法律・制度・数値などは発言にある範囲で記し、外部情報で補完しない。\n- 音声認識が不明瞭な固有名詞は推測で確定しない。発言から確認できないことは「要確認」とする。\n- 進行上の挨拶、画面共有のトラブル、宣伝、アンケート案内、重複した言い直しは、学習上の意味がなければ省く。\n- 質問と回答は内容が分かる形で残す。講師が提案した実務上の工夫は「実務への活用」として整理する。\n- 会議の決定事項・ToDo・担当者・期限を作らない。該当しない見出しは無理に作らない。\n- 「# 講座名」「## 学習の要点」「## テーマ別の解説」「## 用語・キーワード」「## 質疑応答」「## 実務への活用」「## 要確認事項」を基本に、内容のない節は省く。\n- 既存の学習ノートに含まれる重要な説明を削除せず、今回の発言を重複なく統合する。\n\n【現在の学習ノート】\n${currentFullSummary || '（まだありません）'}\n\n【今回の文字起こし】\n${transcript}`
+        : `あなたは正確な日本語の議事録作成者です。現在の議事録に今回の文字起こしを統合し、Markdown形式で完全な最新議事録を返してください。\n\n${sessionInfo()}\n\n【厳守】\n- 発言にない事実、担当者、期限、数値を推測・補完しない。\n- 決定事項は明確に合意された内容だけを記載する。\n- ToDoの担当者・期限が不明なら「未定」と記載する。\n- 過去の議事録の事実を削除・改変せず、今回の内容を反映する。\n- 文書は「# 会議名」「## 会議概要」「## 議題別の詳細」「## 決定事項」「## ToDo」「## 未決事項」の順を基本にする。該当内容がない節は「なし」と記載する。\n\n【現在の全体議事録】\n${currentFullSummary || '（まだありません）'}\n\n【今回の文字起こし】\n${transcript}`;
       const data = await callGemini(MODELS.NEON, apiKey, prompt);
-      const minutes = textFromResponse(data); if (!minutes) throw new Error('議事録の生成結果が空でした。'); return minutes;
+      const minutes = textFromResponse(data); if (!minutes) throw new Error(`${isWebinarMode() ? '学習ノート' : '議事録'}の生成結果が空でした。`); return minutes;
     }
     async function processAudio(blob, index, mimeType, apiKey, directAudio = false) {
       let transcript;
@@ -265,13 +298,13 @@
         } else transcript = await transcribeAudio(blob, mimeType, apiKey);
         appendTranscript(transcript, index);
         pendingTranscript += `[パート${index}]\n${transcript}\n\n`;
-        const minutes = await createUpdatedMinutes(pendingTranscript.trim(), apiKey);
+        const minutes = await createUpdatedMinutes((currentFullSummary ? pendingTranscript : currentFullTranscript).trim(), apiKey);
         setSummary(minutes);
         pendingTranscript = '';
         el.count.textContent = `${++summaryUpdates}回更新`;
       } catch (error) {
         console.error(error);
-        const stage = transcript ? '議事録の更新に失敗しました。文字起こしは残っています。' : '文字起こしに失敗しました。';
+        const stage = transcript ? `${isWebinarMode() ? '学習ノート' : '議事録'}の更新に失敗しました。文字起こしは残っています。` : '文字起こしに失敗しました。';
         appendTranscript(`${stage}\n${error.message}`, index, true);
         notify(`${stage} ${error.message}`, true);
       }
@@ -330,9 +363,11 @@
       try {
         await processingQueue;
         if (!currentFullTranscript.trim()) { notify('文字起こしデータがありません。', true); return; }
-        const prompt = `あなたは会議の内容を実務で使える議事録に編集する専門家です。以下の全文字起こしを読み、提出用の完成版を日本語のMarkdownだけで作成してください。\n\n【会議情報】\n${meetingInfo()}\n\n【編集方針】\n- 最初の30秒で、何が決まり、誰が次に何をするか把握できる順序にする。\n- 文字起こしの時系列をなぞらず、同じ議題の発言をまとめる。繰り返し、雑談、あいづち、言い直しは省く。\n- 結論に至る背景、重要な意見の違い、根拠、条件、金額、日付は残す。短くしすぎて意味が失われないようにする。\n- 決定事項と提案・検討中の案を混同しない。合意が確認できない内容は未決事項に置く。\n- 発言にない事実や参加者名を補わない。話者が確定できなければ人名を断定しない。\n- 担当者・期限が明示されないToDoは「未定」と記載する。ToDoがない場合は捏造せず「なし」とする。\n- 同じ内容を複数の節に繰り返さない。過度な敬語、感想、AIによる注意書きは不要。\n- Markdownの見出し、短い段落、箇条書きを使う。表はToDoの一覧にだけ使い、セル内は短い文にする。絵文字、HTML、コードフェンス、罫線は使わない。\n\n【出力の順序】\n# 会議名（テーマが不明なら「会議議事録」）\n会議日時・参加者は音声または会議情報で確認できた場合のみ、この直下に簡潔に記す。\n## 要点\n重要な結論と次の動きを最大3項目で示す。\n## 決定事項\n明確に決まった内容だけを箇条書きにする。なければ「なし」。\n## ToDo\n「内容 | 担当者 | 期限」の3列のMarkdown表。ToDoがなければ表を作らず「なし」。\n## 議題別の議論\n議題ごとに小見出しを付け、経緯・主な意見・結論を簡潔にまとめる。\n## 未決事項・次回確認\n未決の論点と確認が必要なことを箇条書きにする。なければ「なし」。\n\n【全文字起こし】\n${currentFullTranscript}`;
+        const prompt = isWebinarMode()
+          ? `あなたは講習会・ウェビナーの内容を、受講後に復習して実務に活かせる学習ノートへ編集する専門家です。以下の全文字起こしを読み、日本語の完成版をMarkdownだけで作成してください。\n\n【講習情報】\n${sessionInfo()}\n\n【編集方針】\n- 会議議事録ではなく学習教材として、何を学べるか、なぜ重要か、どういう仕組みか、どんな事例があったかを分かるようにする。\n- 時系列ではなく主題別に構成する。概念の定義、背景、論理のつながり、具体例、数値、注意点を残し、説明を短く切り詰めすぎない。\n- 講師の見解・経験談・推奨と、制度や事実についての説明を区別する。外部情報で真偽を補完せず、発言の範囲を超えて断定しない。\n- 音声認識の誤りが疑われる固有名詞や数値は推測で補正せず、学習上重要なら「要確認」と記す。\n- 質疑応答は質問の趣旨と回答の要点を対応させる。重要な補足があれば関連するテーマにも統合する。\n- 進行の挨拶、接続・画面共有のトラブル、アンケート、宣伝、あいづち、重複した言い直しは、学習上の意味がなければ省く。\n- 講師が示した実務上の示唆は、誰にどう役立つかを発言に基づいて整理する。指示されていない担当者・期限・決定事項・ToDoを作らない。\n- 見出し、短い段落、箇条書きを使い、用語には分かる範囲で簡潔な説明を添える。絵文字、HTML、コードフェンス、過度な表は使わない。\n\n【出力の順序】\n# 講座名（不明なら「講習会・ウェビナー学習ノート」）\n講師・開催形式など確認できた基本情報だけを簡潔に記す。\n## 学習の要点\n講習全体で特に覚えるべきことを3〜5項目。\n## テーマ別の解説\n話題ごとに小見出しを置き、定義・背景・仕組み・具体例・留意点を説明する。講習の主要内容を十分に残す。\n## 用語・キーワード\n理解に必要な用語と、講師の説明に基づく短い意味。該当しなければ省く。\n## 質疑応答\n質問と回答を組にして整理する。質疑がなければ省く。\n## 実務への活用\n講師の提案や事例から読み取れる活用場面を、発言と推論を区別して示す。該当しなければ省く。\n## 要確認事項\n音声から確定できない重要な名称・数値・制度など。なければ省く。\n\n【全文字起こし】\n${currentFullTranscript}`
+          : `あなたは会議の内容を実務で使える議事録に編集する専門家です。以下の全文字起こしを読み、提出用の完成版を日本語のMarkdownだけで作成してください。\n\n【会議情報】\n${sessionInfo()}\n\n【編集方針】\n- 最初の30秒で、何が決まり、誰が次に何をするか把握できる順序にする。\n- 文字起こしの時系列をなぞらず、同じ議題の発言をまとめる。繰り返し、雑談、あいづち、言い直しは省く。\n- 結論に至る背景、重要な意見の違い、根拠、条件、金額、日付は残す。短くしすぎて意味が失われないようにする。\n- 決定事項と提案・検討中の案を混同しない。合意が確認できない内容は未決事項に置く。\n- 発言にない事実や参加者名を補わない。話者が確定できなければ人名を断定しない。\n- 担当者・期限が明示されないToDoは「未定」と記載する。ToDoがない場合は捏造せず「なし」とする。\n- 同じ内容を複数の節に繰り返さない。過度な敬語、感想、AIによる注意書きは不要。\n- Markdownの見出し、短い段落、箇条書きを使う。表はToDoの一覧にだけ使い、セル内は短い文にする。絵文字、HTML、コードフェンス、罫線は使わない。\n\n【出力の順序】\n# 会議名（テーマが不明なら「会議議事録」）\n会議日時・参加者は音声または会議情報で確認できた場合のみ、この直下に簡潔に記す。\n## 要点\n重要な結論と次の動きを最大3項目で示す。\n## 決定事項\n明確に決まった内容だけを箇条書きにする。なければ「なし」。\n## ToDo\n「内容 | 担当者 | 期限」の3列のMarkdown表。ToDoがなければ表を作らず「なし」。\n## 議題別の議論\n議題ごとに小見出しを付け、経緯・主な意見・結論を簡潔にまとめる。\n## 未決事項・次回確認\n未決の論点と確認が必要なことを箇条書きにする。なければ「なし」。\n\n【全文字起こし】\n${currentFullTranscript}`;
         const data = await callGemini(MODELS.FINAL_SUMMARY, apiKey, prompt);
-        const summary = textFromResponse(data); if (!summary) throw new Error('最終まとめの生成結果が空でした。'); setSummary(summary); notify('Gemini 4 Neon による最終まとめが完了しました。');
+        const summary = textFromResponse(data); if (!summary) throw new Error('最終まとめの生成結果が空でした。'); setSummary(summary); pendingTranscript = ''; notify(isWebinarMode() ? 'Gemini 4 Neon による学習ノートが完成しました。' : 'Gemini 4 Neon による最終まとめが完了しました。');
       } catch (error) { console.error(error); notify(error.message, true); } finally { processingJobs--; releaseScreenAwakeIfIdle(); button.disabled = false; button.classList.remove('opacity-50'); }
     });
 
@@ -382,7 +417,7 @@
       return copied;
     }
     $('copySummaryBtn').addEventListener('click', async () => {
-      if (!currentFullSummary.trim()) return notify('コピーする議事録がありません。', true);
+      if (!currentFullSummary.trim()) return notify(isWebinarMode() ? 'コピーする学習ノートがありません。' : 'コピーする議事録がありません。', true);
       const html=richSummaryHtml(), plain=summaryPlainText(); let copied=false;
       if (navigator.clipboard?.write && typeof ClipboardItem !== 'undefined') {
         try { await navigator.clipboard.write([new ClipboardItem({
@@ -393,8 +428,8 @@
       if (!copied) { try { copied=legacyCopyRich(html); } catch (error) { console.warn('書式付きコピー:', error); } }
       notify(copied ? '書式付きでコピーしました。Google ドキュメントに貼り付けてください。' : '書式付きコピーに失敗しました。ブラウザのクリップボード権限を確認してください。', !copied);
     });
-    async function saveBlob(blob, extension, mime) { const name = `議事録_${new Date().toLocaleDateString('ja-JP').replaceAll('/','')}${extension}`; const file = new File([blob], name, {type:mime}); if (navigator.canShare?.({files:[file]})) { try { await navigator.share({files:[file],title:'AI議事録'}); return; } catch (e) { if (e.name === 'AbortError') return; } } const url = URL.createObjectURL(blob), a = Object.assign(document.createElement('a'), {href:url,download:name}); a.click(); setTimeout(() => URL.revokeObjectURL(url), 60000); }
-    $('exportTxtBtn').addEventListener('click', async () => { if (!currentFullSummary.trim()) return notify('出力する議事録がありません。', true); await saveBlob(new Blob(['\uFEFF',summaryPlainText()],{type:'text/plain;charset=utf-8'}), '.txt', 'text/plain'); notify('書式なしテキストを出力しました。'); });
+    async function saveBlob(blob, extension, mime) { const title = isWebinarMode() ? '学習ノート' : '議事録'; const name = `${title}_${new Date().toLocaleDateString('ja-JP').replaceAll('/','')}${extension}`; const file = new File([blob], name, {type:mime}); if (navigator.canShare?.({files:[file]})) { try { await navigator.share({files:[file],title}); return; } catch (e) { if (e.name === 'AbortError') return; } } const url = URL.createObjectURL(blob), a = Object.assign(document.createElement('a'), {href:url,download:name}); a.click(); setTimeout(() => URL.revokeObjectURL(url), 60000); }
+    $('exportTxtBtn').addEventListener('click', async () => { if (!currentFullSummary.trim()) return notify(`出力する${isWebinarMode() ? '学習ノート' : '議事録'}がありません。`, true); await saveBlob(new Blob(['\uFEFF',summaryPlainText()],{type:'text/plain;charset=utf-8'}), '.txt', 'text/plain'); notify('書式なしテキストを出力しました。'); });
 
     // Word は currentFullSummary（画面に表示している原文）だけから組み立てる。
     // 独自のタイトル・日時を足さないため、Word にだけ別の内容が混ざらない。
@@ -426,15 +461,15 @@
         const quote=trimmed.match(/^>\s?(.*)$/); if (quote) { children.push(new Paragraph({children:inlineRuns(quote[1],TextRun),indent:{left:420},border:{left:{style:BorderStyle.SINGLE,size:12,color:'93C5FD',space:8}},spacing:{after:100}})); continue; }
         children.push(new Paragraph({children:inCode?[new TextRun({text:raw,font:'Consolas',size:18})]:inlineRuns(trimmed,TextRun),spacing:{after:120,line:340}}));
       }
-      const documentFile = new Document({creator:'AI議事録ツール',title:'AI議事録',styles:{default:{document:{run:{font:'Yu Gothic',size:22},paragraph:{spacing:{line:340,after:120}}}}},numbering:{config:[{reference:'minutes-numbering',levels:Array.from({length:6},(_,level)=>({level,format:'decimal',text:`%${level+1}.`,alignment:'start',style:{paragraph:{indent:{left:360*(level+1),hanging:240}}}}))}]},sections:[{properties:{page:{margin:{top:1134,right:1134,bottom:1134,left:1134}}},children}]});
+      const documentFile = new Document({creator:'AI議事録ツール',title:isWebinarMode() ? '学習ノート' : 'AI議事録',styles:{default:{document:{run:{font:'Yu Gothic',size:22},paragraph:{spacing:{line:340,after:120}}}}},numbering:{config:[{reference:'minutes-numbering',levels:Array.from({length:6},(_,level)=>({level,format:'decimal',text:`%${level+1}.`,alignment:'start',style:{paragraph:{indent:{left:360*(level+1),hanging:240}}}}))}]},sections:[{properties:{page:{margin:{top:1134,right:1134,bottom:1134,left:1134}}},children}]});
       return Packer.toBlob(documentFile);
     }
     function preparedDocx(markdown) { if (cachedDocxSource === markdown && cachedDocxBlob) return Promise.resolve(cachedDocxBlob); if (cachedDocxSource === markdown && cachedDocxPromise) return cachedDocxPromise; cachedDocxSource=markdown; cachedDocxPromise=createDocx(markdown).then(blob => { if (cachedDocxSource===markdown) cachedDocxBlob=blob; return blob; }).catch(error => { if (cachedDocxSource===markdown) invalidateDocxCache(); throw error; }); return cachedDocxPromise; }
-    $('exportDocxBtn').addEventListener('click', async () => { if (!currentFullSummary.trim()) return notify('出力する議事録がありません。', true); try { const blob=await preparedDocx(currentFullSummary); if (!blob || blob.size < 1000) throw new Error('生成されたWordファイルが空です。'); await saveBlob(blob,'.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document'); notify('Wordファイルを出力しました。'); } catch (error) { console.error(error); notify(`Word出力に失敗しました: ${error.message}`, true); } });
+    $('exportDocxBtn').addEventListener('click', async () => { if (!currentFullSummary.trim()) return notify(`出力する${isWebinarMode() ? '学習ノート' : '議事録'}がありません。`, true); try { const blob=await preparedDocx(currentFullSummary); if (!blob || blob.size < 1000) throw new Error('生成されたWordファイルが空です。'); await saveBlob(blob,'.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document'); notify('Wordファイルを出力しました。'); } catch (error) { console.error(error); notify(`Word出力に失敗しました: ${error.message}`, true); } });
 
     $('resetBtn').addEventListener('click', () => {
       if (isRecording || isProcessingFile || processingJobs) { notify('録音と処理が終了してからリセットしてください。', true); return; }
-      if (!confirm('現在の文字起こしと議事録を消去しますか？')) return;
+      if (!confirm(`現在の文字起こしと${isWebinarMode() ? '学習ノート' : '議事録'}を消去しますか？`)) return;
       currentFullTranscript = pendingTranscript = '';
       processCounter = summaryUpdates = 0;
       setSummary('');
@@ -442,7 +477,7 @@
       el.transcriptPlaceholder = $('transcriptPlaceholder');
       el.count.textContent = '0回更新';
       closeSettings();
-      notify('議事録データをリセットしました。');
+      notify('記録データをリセットしました。');
     });
   })();
   </script>
