@@ -39,7 +39,7 @@
   <header class="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 shadow-sm">
     <div class="flex items-center gap-2">
       <span class="rounded-lg bg-blue-800 p-2 text-white"><i data-lucide="mic-2" class="h-5 w-5"></i></span>
-      <div><h1 class="font-bold leading-tight">AI議事録ツール</h1><p class="text-xs text-slate-500">v5.5 · Gemini 4 Neon / Argon</p></div>
+      <div><h1 class="font-bold leading-tight">AI議事録ツール</h1><p class="text-xs text-slate-500">v5.6 · Gemini 4 Neon</p></div>
     </div>
     <div class="flex items-center gap-2">
       <label id="uploadLabel" title="音声ファイルを解析" class="cursor-pointer rounded-lg border border-slate-200 bg-slate-100 p-2 text-slate-700 hover:bg-slate-200"><i data-lucide="upload" class="h-5 w-5"></i><input id="audioFileInput" class="hidden" type="file" accept="audio/*"></label>
@@ -64,7 +64,7 @@
         <h2 class="flex items-center gap-2 font-bold text-blue-950"><i data-lucide="file-text" class="h-4 w-4"></i>最新の全体議事録</h2>
         <div class="flex items-center gap-2">
           <span id="processCount" class="text-xs text-blue-700">0回更新</span>
-          <button id="finalSummaryBtn" class="rounded bg-indigo-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-800"><i data-lucide="sparkles" class="mr-1 inline h-3 w-3"></i>Argon 最終まとめ</button>
+          <button id="finalSummaryBtn" class="rounded bg-indigo-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-800"><i data-lucide="sparkles" class="mr-1 inline h-3 w-3"></i>Neon 最終まとめ</button>
           <button id="exportDocxBtn" class="rounded border border-blue-300 bg-white px-3 py-1.5 text-xs font-bold text-blue-800 hover:bg-blue-800 hover:text-white">Word</button>
           <button id="exportTxtBtn" class="rounded border border-blue-300 bg-white px-3 py-1.5 text-xs font-bold text-blue-800 hover:bg-blue-800 hover:text-white">テキスト</button>
           <button id="copySummaryBtn" class="rounded border border-blue-300 bg-white px-3 py-1.5 text-xs font-bold text-blue-800 hover:bg-blue-800 hover:text-white">コピー</button>
@@ -78,8 +78,8 @@
     <div class="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl bg-white shadow-2xl">
       <div class="flex items-center justify-between border-b p-4"><h2 class="font-bold">設定</h2><button id="closeSettingsBtn" class="rounded p-1 hover:bg-slate-100"><i data-lucide="x"></i></button></div>
       <div class="space-y-4 p-5">
-        <div><label class="mb-1 block text-sm font-bold">Gemini API キー</label><input id="apiKeyInput" type="password" placeholder="AIzaSy..." class="w-full rounded-lg border p-2.5 text-sm"><p class="mt-1 text-xs text-slate-500">キーはこのブラウザ内にのみ保存します。Gemini 4 Neon・Argon の API 利用には有料枠が必要です。</p></div>
-        <div><label class="mb-1 block text-sm font-bold">音声認識エンジン</label><select id="engineSelect" class="w-full rounded-lg border bg-white p-2 text-sm"><option value="gemini-3.5-transcribe">Gemini 3.5 Transcribe（読みやすく整形）</option><option value="gemini-4-argon">Gemini 4 Argon（音声から文字起こし）</option></select></div>
+        <div><label class="mb-1 block text-sm font-bold">Gemini API キー</label><input id="apiKeyInput" type="password" placeholder="AIzaSy..." class="w-full rounded-lg border p-2.5 text-sm"><p class="mt-1 text-xs text-slate-500">キーはこのブラウザ内にのみ保存します。Gemini 4 Neon の API 利用には有料枠が必要です。</p></div>
+        <div><label class="mb-1 block text-sm font-bold">音声認識エンジン</label><select id="engineSelect" class="w-full rounded-lg border bg-white p-2 text-sm"><option value="gemini-3.5-transcribe">Gemini 3.5 Transcribe（読みやすく整形）</option><option value="gemini-4-neon">Gemini 4 Neon（音声から文字起こし）</option></select></div>
         <div><label class="mb-1 block text-sm font-bold">会議のテーマ・目的</label><input id="themeInput" class="w-full rounded-lg border p-2 text-sm" placeholder="例: 新アプリ開発のキックオフ"></div>
         <div><label class="mb-1 block text-sm font-bold">参加者名（カンマ区切り）</label><input id="participantsInput" class="w-full rounded-lg border p-2 text-sm" placeholder="例: 山田, 佐藤, 鈴木"></div>
         <div class="grid grid-cols-2 gap-3"><div><label class="mb-1 block text-sm font-bold">録音モード</label><select id="modeSelect" class="w-full rounded-lg border p-2 text-sm"><option value="mic">対面会議（マイク）</option><option value="mix">オンライン会議</option></select></div><div><label class="mb-1 block text-sm font-bold">解析周期</label><select id="intervalSelect" class="w-full rounded-lg border p-2 text-sm"><option value="60">1分</option><option value="300" selected>5分</option><option value="600">10分</option></select></div></div>
@@ -92,8 +92,8 @@
   <script>
   (() => {
     'use strict';
-    // Google の Interactions API: 通常更新は Neon、最終版は Argon。
-    const MODELS = Object.freeze({ TRANSCRIBE: 'gemini-3.5-transcribe', NEON: 'gemini-4-neon', ARGON: 'gemini-4-argon', FINAL_SUMMARY: 'gemini-4-argon' });
+    // Google の Interactions API: 議事録の更新と最終版は Neon。
+    const MODELS = Object.freeze({ TRANSCRIBE: 'gemini-3.5-transcribe', NEON: 'gemini-4-neon', FINAL_SUMMARY: 'gemini-4-neon' });
     const STORAGE = Object.freeze({ key:'gemini_api_key_kitakyushu', engine:'transcribe_engine', theme:'meeting_theme', participants:'meeting_participants' });
     let isRecording = false, isProcessingFile = false, stream = null, micStream = null, sysStream = null, audioCtx = null, currentRecorder = null;
     let chunkTimer = null, progressTimer = null, startTime = 0, currentIntervalSeconds = 300, processCounter = 0, supportedMimeType = '';
@@ -116,7 +116,7 @@
     }
     function escapeHtml(value) { const d = document.createElement('div'); d.textContent = String(value ?? ''); return d.innerHTML; }
     function getApiKey() { const key = el.apiKey.value.trim(); if (!key) { notify('設定から Gemini API キーを入力してください。', true); openSettings(); return null; } return key; }
-    function loadSettings() { const savedEngine = localStorage.getItem(STORAGE.engine); el.apiKey.value = localStorage.getItem(STORAGE.key) || ''; el.engine.value = savedEngine === MODELS.ARGON || savedEngine === MODELS.TRANSCRIBE ? savedEngine : (savedEngine === 'gemini-3.8-flash' ? MODELS.ARGON : MODELS.TRANSCRIBE); el.theme.value = localStorage.getItem(STORAGE.theme) || ''; el.participants.value = localStorage.getItem(STORAGE.participants) || ''; }
+    function loadSettings() { const savedEngine = localStorage.getItem(STORAGE.engine); el.apiKey.value = localStorage.getItem(STORAGE.key) || ''; el.engine.value = savedEngine === MODELS.NEON || savedEngine === MODELS.TRANSCRIBE ? savedEngine : (savedEngine === 'gemini-4-argon' || savedEngine === 'gemini-3.8-flash' ? MODELS.NEON : MODELS.TRANSCRIBE); el.theme.value = localStorage.getItem(STORAGE.theme) || ''; el.participants.value = localStorage.getItem(STORAGE.participants) || ''; }
     function saveSetting(key, value) { localStorage.setItem(key, value); }
     async function keepScreenAwake() {
       if (document.visibilityState !== 'visible' || wakeLock || (!isRecording && !isProcessingFile && !processingJobs)) return;
@@ -240,13 +240,13 @@
         throw new Error('文字起こし結果が空でした。');
       } catch (error) {
         if (error.name === 'GeminiConnectionError') throw error;
-        console.warn('専用文字起こしモデルを利用できないため Argon で再試行します:', error);
-        notify('文字起こしを Gemini 4 Argon で再試行しています。');
-        return transcribeWithArgon(audio, apiKey);
+        console.warn('専用文字起こしモデルを利用できないため Neon で再試行します:', error);
+        notify('文字起こしを Gemini 4 Neon で再試行しています。');
+        return transcribeWithNeon(audio, apiKey);
       }
     }
-    async function transcribeWithArgon(audio, apiKey) {
-      const data = await callGemini(MODELS.ARGON, apiKey, [{type:'text',text:`この会議音声を、発言を省略せず自然な日本語に文字起こししてください。${meetingInfo()}`},audio]);
+    async function transcribeWithNeon(audio, apiKey) {
+      const data = await callGemini(MODELS.NEON, apiKey, [{type:'text',text:`この会議音声を、発言を省略せず自然な日本語に文字起こししてください。${meetingInfo()}`},audio]);
       const transcript = textFromResponse(data);
       if (!transcript) throw new Error('文字起こし結果が空でした。');
       return transcript;
@@ -261,7 +261,7 @@
       try {
         if (directAudio) {
           const audio = await audioInputFromBlob(blob, mimeType, apiKey);
-          transcript = await transcribeWithArgon(audio, apiKey);
+          transcript = await transcribeWithNeon(audio, apiKey);
         } else transcript = await transcribeAudio(blob, mimeType, apiKey);
         appendTranscript(transcript, index);
         pendingTranscript += `[パート${index}]\n${transcript}\n\n`;
@@ -279,7 +279,7 @@
     }
     function queueAudio(blob, mimeType, apiKey) {
       const index = ++processCounter;
-      const directAudio = el.engine.value === MODELS.ARGON;
+      const directAudio = el.engine.value === MODELS.NEON;
       processingJobs++;
       processingQueue = processingQueue.then(() => processAudio(blob, index, mimeType, apiKey, directAudio));
       return processingQueue;
@@ -332,7 +332,7 @@
         if (!currentFullTranscript.trim()) { notify('文字起こしデータがありません。', true); return; }
         const prompt = `あなたは会議の内容を実務で使える議事録に編集する専門家です。以下の全文字起こしを読み、提出用の完成版を日本語のMarkdownだけで作成してください。\n\n【会議情報】\n${meetingInfo()}\n\n【編集方針】\n- 最初の30秒で、何が決まり、誰が次に何をするか把握できる順序にする。\n- 文字起こしの時系列をなぞらず、同じ議題の発言をまとめる。繰り返し、雑談、あいづち、言い直しは省く。\n- 結論に至る背景、重要な意見の違い、根拠、条件、金額、日付は残す。短くしすぎて意味が失われないようにする。\n- 決定事項と提案・検討中の案を混同しない。合意が確認できない内容は未決事項に置く。\n- 発言にない事実や参加者名を補わない。話者が確定できなければ人名を断定しない。\n- 担当者・期限が明示されないToDoは「未定」と記載する。ToDoがない場合は捏造せず「なし」とする。\n- 同じ内容を複数の節に繰り返さない。過度な敬語、感想、AIによる注意書きは不要。\n- Markdownの見出し、短い段落、箇条書きを使う。表はToDoの一覧にだけ使い、セル内は短い文にする。絵文字、HTML、コードフェンス、罫線は使わない。\n\n【出力の順序】\n# 会議名（テーマが不明なら「会議議事録」）\n会議日時・参加者は音声または会議情報で確認できた場合のみ、この直下に簡潔に記す。\n## 要点\n重要な結論と次の動きを最大3項目で示す。\n## 決定事項\n明確に決まった内容だけを箇条書きにする。なければ「なし」。\n## ToDo\n「内容 | 担当者 | 期限」の3列のMarkdown表。ToDoがなければ表を作らず「なし」。\n## 議題別の議論\n議題ごとに小見出しを付け、経緯・主な意見・結論を簡潔にまとめる。\n## 未決事項・次回確認\n未決の論点と確認が必要なことを箇条書きにする。なければ「なし」。\n\n【全文字起こし】\n${currentFullTranscript}`;
         const data = await callGemini(MODELS.FINAL_SUMMARY, apiKey, prompt);
-        const summary = textFromResponse(data); if (!summary) throw new Error('最終まとめの生成結果が空でした。'); setSummary(summary); notify('Gemini 4 Argon による最終まとめが完了しました。');
+        const summary = textFromResponse(data); if (!summary) throw new Error('最終まとめの生成結果が空でした。'); setSummary(summary); notify('Gemini 4 Neon による最終まとめが完了しました。');
       } catch (error) { console.error(error); notify(error.message, true); } finally { processingJobs--; releaseScreenAwakeIfIdle(); button.disabled = false; button.classList.remove('opacity-50'); }
     });
 
